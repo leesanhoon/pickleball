@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pickleball 3D — kèo đấu 1-1 với máy trên trình duyệt</title>
+<meta name="description" content="Game pickleball 3D chơi trên máy tính: giao bóng chéo sân, luật 2 lần nảy, vùng bếp, bỏ nhỏ và đập bóng. Đấu 1-1 với máy, 3 mức khó.">
+<meta name="theme-color" content="#2a64b8">
+<meta property="og:title" content="Pickleball 3D">
+<meta property="og:description" content="Kèo đấu pickleball 1-1 với máy ngay trên trình duyệt. Bỏ nhỏ vào bếp, đập khi bóng bổng.">
+<meta property="og:image" content="https://pickleball.tanninh.id.vn/og.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23e8ff3a'/%3E%3Ccircle cx='5' cy='6' r='1.2' fill='%235f6e10'/%3E%3Ccircle cx='10' cy='5' r='1.2' fill='%235f6e10'/%3E%3Ccircle cx='8' cy='10' r='1.2' fill='%235f6e10'/%3E%3Ccircle cx='11.5' cy='10' r='1' fill='%235f6e10'/%3E%3C/svg%3E">
+<script>if(location.protocol==='http:'&&location.hostname==='pickleball.tanninh.id.vn')location.replace('https://'+location.host+location.pathname+location.search+location.hash)</script>
+<link rel="preload" href="fonts/be-vietnam-pro-vietnamese-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css?v=__V__">
+<style>
+  html,body{margin:0;height:100%;background:#1b2b44;overflow:hidden;-webkit-user-select:none;user-select:none}
+  body{font-family:'Be Vietnam Pro',sans-serif}
+  canvas{position:fixed;left:0;top:0;display:block}
+  .pre{position:absolute;opacity:0;font-weight:800}
+  #ui{position:fixed;inset:0;display:flex;align-items:center;justify-content:flex-start;padding-left:4vw;z-index:5;color:#fff;pointer-events:none}
+  #ui.hidden{display:none}
+  #ui.menu{background:linear-gradient(90deg,rgba(10,16,30,.7),rgba(10,16,30,.15) 55%,rgba(10,16,30,0))}
+  #ui.over{align-items:flex-end;justify-content:center;padding:0 0 9vh}
+  #ui>*{pointer-events:auto}
+  #ui .card{background:rgba(12,18,34,.93);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:24px 26px;width:min(560px,92vw);max-height:94vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.45);box-sizing:border-box}
+  #ui h2{margin:0;font-size:42px;font-weight:800;color:#e8ff3a;letter-spacing:.5px;line-height:1.05;text-shadow:0 3px 0 #2c3a05}
+  #ui h2 span{color:#fff;font-size:.55em;vertical-align:middle;margin-left:6px;text-shadow:none}
+  #ui .sub{margin:8px 0 14px;color:rgba(255,255,255,.82);font-size:14px;line-height:1.5;max-width:62ch;text-wrap:pretty}
+  #ui .block{margin-bottom:12px}
+  #ui .lbl,#ui .set>span{display:block;font-size:12px;font-weight:700;color:rgba(255,255,255,.78);margin-bottom:6px}
+  #ui button{font:inherit;font-weight:800;font-size:14px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.24);background:rgba(255,255,255,.07);color:#fff;cursor:pointer;transition:background .15s,transform .08s}
+  #ui button:hover{background:rgba(255,255,255,.15)}
+  #ui button:active{transform:translateY(1px)}
+  #ui button:focus-visible{outline:2px solid #e8ff3a;outline-offset:2px}
+  #ui button.primary{background:#e8ff3a;color:#1c2303;border-color:#e8ff3a;box-shadow:0 4px 0 #7f8f12}
+  #ui button.primary:hover{background:#f1ff7a}
+  #ui button.big{font-size:18px;padding:13px 16px}
+  #ui .chars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  #ui .char{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px 9px;text-align:center}
+  #ui .char.on{background:rgba(232,255,58,.14);border-color:#e8ff3a}
+  #ui .char .cn{font-size:13px}
+  #ui .char .cs{font-size:12px;font-weight:600;color:rgba(255,255,255,.72);line-height:1.3}
+  #ui .chars.small .char{flex-direction:row;padding:7px 8px;gap:8px}
+  #ui .chars.small .cs{display:none}
+  #ui .chars.small .face{width:26px;height:26px}
+  #ui .face{position:relative;width:46px;height:46px;border-radius:50%;background:var(--skin);box-shadow:inset 0 -4px 0 rgba(0,0,0,.12),0 0 0 3px var(--shirt);overflow:hidden;flex:0 0 auto}
+  #ui .face .hair{position:absolute;left:-6%;right:-6%;top:-18%;height:52%;background:var(--hair);border-radius:50% 50% 40% 40%}
+  #ui .face .eyes{position:absolute;left:30%;right:30%;top:52%;height:12%;background:radial-gradient(circle at 15% 50%,#161616 34%,transparent 37%),radial-gradient(circle at 85% 50%,#161616 34%,transparent 37%)}
+  #ui .face .gl{position:absolute;left:20%;right:20%;top:46%;height:22%;border:2px solid #111;border-radius:40%;box-sizing:border-box}
+  #ui .face .beard{position:absolute;left:10%;right:10%;bottom:-10%;height:40%;background:var(--beard);border-radius:40% 40% 50% 50%}
+  #ui .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:6px 0 4px}
+  #ui .seg{display:flex;gap:4px;background:rgba(255,255,255,.06);padding:3px;border-radius:10px}
+  #ui .seg button{flex:1;padding:8px 6px;font-size:12.5px;border:0;background:transparent;border-radius:8px}
+  #ui .seg button.on{background:#e8ff3a;color:#1c2303}
+  #ui .row{display:flex;gap:10px;margin-top:14px}
+  #ui .row>button{flex:1}
+  #ui .keys{margin:10px 0 0;color:rgba(255,255,255,.75);font-size:12px;line-height:1.5}
+  #ui .rec{margin:6px 0 0;color:#e8ff3a;font-size:12px;font-weight:700}
+  #ui .note{margin:8px 0 0;color:rgba(255,255,255,.68);font-size:12px;line-height:1.45;max-width:62ch}
+  #ui .over-actions{display:flex;gap:12px}
+  #ui .over-actions button{font-size:clamp(16px,1.25vw,24px);padding:.75em 1.7em}
+  @media (min-width:1500px) and (min-height:900px){#ui .card{zoom:1.22}}
+  h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  @media (max-width:900px){#ui{justify-content:center;padding-left:0}#ui .chars{grid-template-columns:repeat(2,1fr)}#ui .opts{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>Pickleball 3D</h1>
+<span class="pre">Pickleball</span><span class="pre" style="font-weight:400">Pickleball</span><span class="pre" style="font-weight:600">Pickleball</span>
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="hud" aria-label="Màn chơi Pickleball 3D"></canvas>
+<div id="ui" class="hidden"></div>
+<script src="config.js?v=__V__"></script>
+<script src="logic.js?v=__V__"></script>
+<script src="vendor/three.js?v=__V__"></script>
+<script src="gfx3d.js?v=__V__"></script>
+<script src="main.js?v=__V__"></script>
+</body>
+</html>
