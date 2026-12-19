@@ -1,0 +1,3 @@
+Nhân vật 3D: "Mini Characters" của Kenney (www.kenney.nl) — giấy phép CC0 1.0 (public domain).
+Màu áo/tóc được đổi bằng code trong gfx3d.js. Vợt, sân, lưới, bóng, khán đài dựng bằng code.
+Chân dung, ảnh bìa, logo trong game/img/ được vẽ bằng AI cho dự án này.

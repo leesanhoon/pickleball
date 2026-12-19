@@ -1,0 +1,12 @@
+<!doctype html><html><head><base href="../"><meta charset=utf-8><style>body{margin:0}canvas{display:block}</style></head><body><canvas id=gl></canvas>
+<script src="vendor/three.js"></script><script src="config.js"></script><script src="logic.js"></script><script src="gfx3d.js"></script><script>
+// thử tư thế: ?c=0..3&act=drive&t=0.07&side=1&run=0&cam=side|front|back
+var Q=new URLSearchParams(location.search), W=960,H=720; gl.width=W; gl.height=H;
+GFX3.init(gl); GFX3.resize(W,H);
+var ci=+(Q.get('c')||0); GFX3.setChars(ci,(ci+1)%4);
+function P(team){return {team:team,x:0,z:team?-3:3,face:team?Math.PI:0,act:Q.get('act')||'ready',actT:+(Q.get('t')||0.05),run:+(Q.get('run')||0),side:+(Q.get('side')||1),plan:null,buf:0};}
+var sim={players:[P(0),P(1)],ball:{x:0.6,y:-5,z:2.2,vx:0,vy:0,vz:0,spin:0,held:true,bounces:0},phase:'rally',t:0,lastTeam:0};
+if(Q.get('raw'))window.KRAW=1;var cams={side:[6,1.6,3,0,0.9,3],front:[0,1.8,-0.5,0,0.9,3],back:[0,1.6,6.4,0,1.0,3],back34:[2.2,1.6,5.8,0,1.0,3]};
+function go(){var c=cams[Q.get('cam')||'side'];for(var i=0;i<40;i++){var tt=+(Q.get('t')||0.05);sim.players[0].actT=tt;sim.players[1].actT=tt;GFX3.draw(sim,{me:-1,cam:c,hype:0,shake:0,snap:true},1/60,i/60);}window.done=1;}
+(function w(){GFX3.ready()?go():setTimeout(w,100);})();
+</script></body></html>

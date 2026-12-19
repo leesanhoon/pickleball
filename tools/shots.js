@@ -6,9 +6,9 @@ const { chromium } = require(process.env.PW || 'playwright-core');
   const errs = [];
   const pg = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await pg.goto(base + '?manual=1', { timeout: 90000 }); await pg.evaluate(() => document.fonts.ready);
+  await pg.goto(base + '?manual=1', { timeout: 90000 }); await pg.evaluate(() => document.fonts.ready); await pg.waitForFunction(() => GFX3.ready(), null, { timeout: 60000 });
   await pg.evaluate(() => game.step(240, true)); await pg.screenshot({ path: out + '/menu.png', timeout: 180000 });
-  await pg.goto(base + '?manual=1&scene=play&seed=5', { timeout: 90000 }); await pg.evaluate(() => document.fonts.ready);
+  await pg.goto(base + '?manual=1&scene=play&seed=5', { timeout: 90000 }); await pg.evaluate(() => document.fonts.ready); await pg.waitForFunction(() => GFX3.ready(), null, { timeout: 60000 });
   await pg.evaluate(() => { const ap = GFX3.project(-1.6, 0, -4.8); game.mouse = { x: ap.x, y: ap.y }; game.step(40, true); });
   await pg.screenshot({ path: out + '/serve.png', timeout: 180000 });
   // bot đơn giản trong trang: nhấn khi bóng gần tới chỗ đỡ

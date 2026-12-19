@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Vẽ ảnh 2D cho Pickleball 3D bằng Gemini web (gen_image.py). Bỏ qua file đã có.
+cd ~/douyin-vi && . .venv/bin/activate
+OUT=~/projects/pickleball/design/raw; mkdir -p "$OUT"
+STYLE="Polished cute 3D-render style chibi mobile game art, soft studio lighting, vibrant saturated colours, clean shapes, Pixar-like, high detail. Generic original characters, NOT resembling any real person or celebrity."
+draw() { [ -s "$OUT/$1.png" ] && { echo "skip $1"; return; }; echo "draw $1"; python gen_image.py "$2" "$OUT/$1.png" && echo "saved $1" || echo "FAIL $1"; }
+draw chars "$STYLE A 2x2 character sheet on a flat PURE WHITE background: four different chibi pickleball players, head-and-shoulders portrait, each one centered in its own quadrant, facing the viewer, cheerful confident expression, no borders, no grid lines, no text, no letters. Top-left: chunky man with a thick full black beard and short black hair, red sports t-shirt with white collar. Top-right: friendly young male teacher with black hair neatly combed and round black glasses, blue sports polo. Bottom-left: playful young man wearing a yellow baseball cap and a black t-shirt with a yellow trim, cheeky grin. Bottom-right: energetic young woman with a blonde hair bun, green sports top. Each holds a colourful pickleball paddle near the shoulder."
+draw cover "$STYLE Wide 16:9 game key art: two chibi pickleball players mid-rally on an outdoor blue pickleball court with an orange kitchen zone near the net, a bright yellow-green perforated plastic pickleball flying over the net with a motion trail, warm golden sunset sky, small cheering crowd in stands behind a chain-link fence, dynamic low camera angle. Leave the LEFT third of the picture calmer (sky and court) for menu text. No text, no letters, no logos, no watermark."
+draw emblem "Game logo emblem icon on a flat PURE WHITE background, centered, glossy 3D cartoon style: two crossed colourful pickleball paddles (one yellow, one red) behind a bright yellow-green perforated pickleball with holes, a small orange star burst behind, bold dark outline, sticker look. No text, no letters, no watermark."
+echo DONE

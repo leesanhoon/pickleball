@@ -26,7 +26,7 @@
   function init(canvas) {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: !CHEAP && (window.devicePixelRatio || 1) < 2, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CHEAP ? 1 : 1.6));
-    renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = !CHEAP; renderer.shadowMap.type = THREE.PCFShadowMap;
     scene = new THREE.Scene();
     // trời chiều: nền gradient
     scene.background = canvasTex(4, 256, function (g, w, h) {
@@ -45,10 +45,15 @@
     buildVenue(); buildCourt(); buildNet();
     players = [buildPlayer(CHARS[0], 0), buildPlayer(CHARS[1], 1)];
     buildBall(); buildRings();
+    loadKenney();
   }
+  function mk(C, team) { return (KM.ready && buildKenney(C, team)) || buildPlayer(C, team); }
   function setChars(a, b) {
+    curA = a; curB = b;
+    var old = players && players.map(function (v) { return v.face; });
     players.forEach(function (v) { scene.remove(v.g); scene.remove(v.sh); });
-    players = [buildPlayer(CHARS[a] || CHARS[0], 0), buildPlayer(CHARS[b] || CHARS[1], 1)];
+    players = [mk(CHARS[a] || CHARS[0], 0), mk(CHARS[b] || CHARS[1], 1)];
+    if (old) players.forEach(function (v, i) { v.face = old[i]; });
   }
 
   // ---------- khu sân ----------
@@ -229,6 +234,134 @@
     return { g: grp, body: body, head: headG, armL: armL, armR: armR, legL: legL, legR: legR, sh: sh, ph: Math.random() * 6, face: team === 0 ? 0 : Math.PI, C: C };
   }
 
+  // ---------- nhân vật Kenney Mini Characters (CC0, có xương + động tác) ----------
+  // Tải xong thì thay người dựng-bằng-khối; lỗi tải thì giữ người dựng-bằng-khối.
+  var KFILE = { rau: 'male-b', thay: 'male-e', pew: 'male-c', toc: 'female-b' };
+  // đổi màu ô trong bảng màu 512x512 (ô 32x128): 'cột,hàng' -> màu mới, riêng cho đầu/thân
+  var KCOL = {
+    rau: { head: { '11,3': 0x231812 }, body: { '9,2': 0xe23b3b, '11,2': 0x23232b } },
+    thay: { head: { '13,3': 0x17171c }, body: { '9,3': 0x2f6fe4, '5,2': 0x1b2a55 } },
+    pew: { head: { '11,2': 0xffd23f, '5,2': 0x1a1a1f }, body: { '11,2': 0x1c1c22, '5,2': 0xffd23f } },
+    toc: { head: { '11,3': 0xf0cc62, '5,2': 0x30c48d }, body: { '5,2': 0x30c48d, '15,2': 0x0e3b2c } }
+  };
+  var KM = { ready: false, src: {}, tex: {}, img: null }, KS = 2.75, curA = 0, curB = 1;
+  function loadKenney() {
+    if (!THREE.GLTFLoader || !THREE.SkeletonUtils) return;
+    var ids = Object.keys(KFILE), n = 0, L = new THREE.GLTFLoader(), img = new Image();
+    img.onload = function () {
+      KM.img = img;
+      ids.forEach(function (id) {
+        L.load('models/character-' + KFILE[id] + '.glb', function (g) {
+          KM.src[id] = g;
+          if (++n === ids.length) { KM.ready = true; setChars(curA, curB); }
+        }, null, function (e) { console.warn('model', id, e && e.message); });
+      });
+    };
+    img.src = 'models/Textures/colormap.png';
+  }
+  function kTex(id, part) {
+    var key = id + part; if (KM.tex[key]) return KM.tex[key];
+    var c = document.createElement('canvas'); c.width = c.height = 512;
+    var g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(KM.img, 0, 0);
+    var map = (KCOL[id] || {})[part] || {};
+    Object.keys(map).forEach(function (k) {
+      var cx = +k.split(',')[0], cy = +k.split(',')[1], d = g.getImageData(cx * 32, cy * 128, 32, 128), a = d.data, i, s = 0;
+      for (i = 0; i < a.length; i += 4) s += (a[i] + a[i + 1] + a[i + 2]) / 3;
+      var mean = s / (a.length / 4) || 1, to = new THREE.Color(map[k]), R = to.r * 255, G = to.g * 255, B = to.b * 255;
+      for (i = 0; i < a.length; i += 4) {
+        var f = ((a[i] + a[i + 1] + a[i + 2]) / 3) / mean; // giữ độ sáng tối của ô gốc
+        a[i] = Math.min(255, R * f); a[i + 1] = Math.min(255, G * f); a[i + 2] = Math.min(255, B * f);
+      }
+      g.putImageData(d, cx * 32, cy * 128);
+    });
+    var t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
+    t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    return (KM.tex[key] = t);
+  }
+  function buildPaddle(C) {
+    var hand = 0.115, hl = 0.06, fl = 0.085, fw = 0.06; // vợt to hơn tỉ lệ thật cho dễ nhìn (kiểu chibi)
+    // cổ tay: nhóm đặt ở bàn tay, vợt chĩa theo -x của cổ tay; xoay cổ tay để vợt dựng lên
+    var wrist = new THREE.Group(); wrist.position.set(-hand, 0, 0);
+    wrist.add(merged([
+      part(new THREE.CylinderGeometry(0.014, 0.014, hl, 8), 0x202020, -hl / 2, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2),
+      part(new THREE.CylinderGeometry(1, 1, 0.012, 22), C.paddle, -hl - fl + 0.006, 0, 0, fl, 1, fw, Math.PI / 2),
+      part(new THREE.TorusGeometry(1, 0.08, 5, 26), 0x161616, -hl - fl + 0.006, 0, 0, fl, fw, 0.18)
+    ]));
+    return wrist;
+  }
+  function buildKenney(C, team) {
+    var src = KM.src[C.id]; if (!src) return null;
+    var grp = new THREE.Group(), inner = new THREE.Group(), obj = THREE.SkeletonUtils.clone(src.scene);
+    inner.scale.setScalar(KS); inner.rotation.y = Math.PI; // mẫu nhìn +z, người chơi nhìn -z
+    grp.add(inner); inner.add(obj);
+    var th = kTex(C.id, 'head'), tb = kTex(C.id, 'body');
+    obj.traverse(function (o) {
+      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.material = new THREE.MeshLambertMaterial({ map: /head/.test(o.name) ? th : tb }); }
+    });
+    var bone = function (n) { var b = null; obj.traverse(function (o) { if (!b && o.name === n && !o.isMesh) b = o; }); return b; };
+    var v = { k: true, g: grp, inner: inner, armR: bone('arm-right'), armL: bone('arm-left'), torso: bone('torso'), head: bone('head'),
+      mixer: new THREE.AnimationMixer(obj), acts: {}, cur: null, ph: Math.random() * 6, face: team === 0 ? 0 : Math.PI, C: C,
+      f: 0.45, s: -0.35, fl: 0, sl: 0.3, lean: 0, twist: 0, y: 0 };
+    src.animations.forEach(function (cl) { v.acts[cl.name] = v.mixer.clipAction(cl); });
+    v.rest = [v.armL, v.armR, v.torso].map(function (b) { return b ? b.quaternion.clone() : null; });
+    if (v.armR) { v.wrist = buildPaddle(C); v.wrist.rotation.y = 1.3; v.armR.add(v.wrist); }
+    if (C.glasses && v.head) {
+      var gl = merged([-0.045, 0.045].map(function (x) { return part(new THREE.TorusGeometry(0.03, 0.006, 6, 14), 0x111111, x, 0.115, 0.118); })
+        .concat([part(new THREE.BoxGeometry(0.03, 0.006, 0.006), 0x111111, 0, 0.117, 0.119)]));
+      v.head.add(gl);
+    }
+    var sh = new THREE.Mesh(GEO.shadow, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.012; scene.add(sh); v.sh = sh;
+    scene.add(grp); kPlay(v, 'idle');
+    return v;
+  }
+  function kPlay(v, name, ts) {
+    var a = v.acts[name]; if (!a) return;
+    if (ts != null) a.timeScale = ts;
+    if (v.cur === a) return;
+    a.reset().play(); if (v.cur) a.crossFadeFrom(v.cur, 0.15, false); v.cur = a;
+  }
+  var _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _ex = new THREE.Vector3(1, 0, 0), _ey = new THREE.Vector3(0, 1, 0), _ez = new THREE.Vector3(0, 0, 1);
+  // tay mẫu duỗi ngang (chữ T): hạ xuống (z), nâng ra trước (x), quét ngang (y)
+  function aimArm(b, f, s, side) {
+    if (!b) return;
+    _qa.setFromAxisAngle(_ey, s);
+    _qb.setFromAxisAngle(_ex, -f); _qa.multiply(_qb);
+    _qb.setFromAxisAngle(_ez, side * Math.PI / 2); _qa.multiply(_qb);
+    b.quaternion.copy(_qa);
+  }
+  function poseK(v, p, dt, t) {
+    var k = Math.min(1, dt * 16), act = p.act, a = p.actT, fore = p.side >= 0, run = p.run > 0.6;
+    var f = 0.95, s = -0.7, fl = 0.55, sl = 0.5, lean = 0.06, twist = 0, y = 0, clip = 'idle', ts = 1, leftOn = false, wy = 1.3;
+    if (run) { clip = 'sprint'; ts = 0.55 + p.run * 0.16; lean = 0.12; f = 0.6; s = -0.5; }
+    else if (p.run > 0.15) { clip = 'walk'; ts = 0.8; }
+    else { y = -0.05; lean = 0.14; leftOn = true; } // khuỵu gối chờ bóng, hai tay đưa ra trước
+    if (act === 'ready' && a < 0.4) { f = 0.7; s = fore ? -1.25 : 1.05; twist = fore ? -0.45 : 0.45; }
+    if ((act === 'drive' || act === 'serve') && a < 0.35) {
+      var q = Math.min(1, a / 0.14); f = lerp(0.5, 1.4, q); s = fore ? lerp(-1.4, 0.75, q) : lerp(1.15, -0.7, q);
+      twist = fore ? lerp(-0.5, 0.45, q) : lerp(0.5, -0.45, q); lean = 0.22;
+      if (act === 'serve') { f = lerp(-0.5, 1.6, q); s = -0.25; twist = lerp(-0.3, 0.2, q); }
+    } else if (act === 'dink' && a < 0.4) { f = 0.85; s = -0.05; lean = 0.38; y = -0.12; wy = 0.55; }
+    else if (act === 'lob' && a < 0.4) { f = lerp(0.1, 2.5, Math.min(1, a / 0.18)); s = -0.15; lean = -0.08; }
+    else if (act === 'smash' && a < 0.45) { var q2 = Math.min(1, a / 0.16); f = lerp(3.05, 1.0, q2); s = -0.25; lean = lerp(-0.25, 0.4, q2); fl = 2.2; sl = 0.2; leftOn = true; y = q2 < 0.5 ? 0.1 : 0; }
+    else if (act === 'hold') { f = 0.25; s = -0.45; fl = 0.95; sl = -0.25; leftOn = true; }
+    else if (act === 'whiff' && a < 0.35) { f = 1.5; s = 0.7; twist = 0.35; }
+    else if (act === 'cheer') { clip = 'jump'; ts = 0.9; f = 2.2 + Math.sin(t * 12 + v.ph) * 0.25; s = -1.25; fl = 2.2 + Math.sin(t * 12 + v.ph + 1) * 0.25; sl = 1.25; wy = 0.4; leftOn = true; lean = 0; }
+    else if (act === 'sad') { clip = 'emote-no'; ts = 0.7; lean = 0.32; f = 0.15; s = -0.2; }
+    kPlay(v, clip, ts);
+    // clip nào không có kênh cho xương này thì xương giữ góc cũ -> đặt lại tư thế gốc trước
+    [v.armL, v.armR, v.torso].forEach(function (b, i) { if (b) b.quaternion.copy(v.rest[i]); });
+    v.mixer.update(dt);
+    if (root.KRAW) return;
+    v.f = lerp(v.f, f, k); v.s = lerp(v.s, s, k); v.lean = lerp(v.lean, lean, k); v.twist = lerp(v.twist, twist, k); v.y = lerp(v.y, y, k);
+    if (v.wrist) v.wrist.rotation.y = lerp(v.wrist.rotation.y, wy, k);
+    v.fl = lerp(v.fl, leftOn ? fl : 0, k); v.sl = lerp(v.sl, leftOn ? sl : 0, k);
+    aimArm(v.armR, v.f, v.s, 1);
+    if (leftOn || v.fl > 0.05) aimArm(v.armL, v.fl, v.sl, -1);
+    if (v.torso) { _qa.setFromEuler(_e.set(v.lean, v.twist, 0)); v.torso.quaternion.multiply(_qa); }
+    v.inner.position.y = v.y;
+  }
+
   // ---------- bóng & vòng ----------
   function buildBall() {
     var tex = canvasTex(256, 128, function (g, w, h) {
@@ -297,7 +430,7 @@
       v.g.position.set(p.x, 0, p.z);
       var df = p.face - v.face; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
       v.face += df * Math.min(1, dt * 10); v.g.rotation.y = v.face;
-      pose(v, p, dt, t);
+      if (v.k) poseK(v, p, dt, t); else pose(v, p, dt, t);
       v.sh.position.set(p.x, 0.012, p.z);
     }
     if (crowd && st.hype > 0.02 && (t * 30 | 0) % 2 === 0) {
@@ -344,6 +477,7 @@
     camPos.lerp(tmpV.set(cx * F, up, cz * F), Math.min(1, dt * 5));
     camLook.lerp(tmpV.set(lx * F, ly, lz * F), Math.min(1, dt * 5));
     if (st.snap) { camPos.set(cx * F, up, cz * F); camLook.set(lx * F, ly, lz * F); }
+    if (st.cam) { camPos.set(st.cam[0], st.cam[1], st.cam[2]); camLook.set(st.cam[3], st.cam[4], st.cam[5]); } // dùng cho trang thử tư thế
     camera.position.copy(camPos);
     if (st.shake > 0) camera.position.add(tmpV.set((Math.random() - 0.5) * st.shake, (Math.random() - 0.5) * st.shake, 0));
     camera.lookAt(camLook);
@@ -365,5 +499,5 @@
     return { x: hit.x, z: hit.z };
   }
   function info() { return renderer.info.render; }
-  root.GFX3 = { init: init, draw: draw, resize: resize, project: project, unproject: unproject, info: info, CHARS: CHARS, setChars: setChars };
+  root.GFX3 = { init: init, draw: draw, resize: resize, project: project, unproject: unproject, info: info, CHARS: CHARS, setChars: setChars, ready: function () { return KM.ready; }, _p: function () { return players; }, _aim: aimArm };
 })(window);

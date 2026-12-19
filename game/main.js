@@ -195,12 +195,17 @@
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
     if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
   }
+  var FACES = [0, 1, 2, 3].map(function (i) { var im = new Image(); im.src = 'img/char-' + i + '.webp'; return im; });
   function drawScore(sim) {
-    var w = Math.min(380 * U, W - 20), h = 50 * U, x = (W - w) / 2, y = 10 * U, cw = w * 0.38;
+    var w = Math.min(440 * U, W - 20), h = 50 * U, x = (W - w) / 2, y = 10 * U, cw = w * 0.4;
     rrect(x, y, w, h, 12 * U, 'rgba(10,16,28,0.88)');
     rrect(x + 4 * U, y + 4 * U, cw, h - 8 * U, 9 * U, '#1f4f99'); rrect(x + w - 4 * U - cw, y + 4 * U, cw, h - 8 * U, 9 * U, '#8f2f2f');
-    txt(charName(0), x + 4 * U + cw * 0.42, y + h / 2, 12.5 * U, '#fff'); txt(charName(1), x + w - 4 * U - cw * 0.42, y + h / 2, 12.5 * U, '#fff');
-    txt(String(sim.score[0]), x + 4 * U + cw * 0.86, y + h / 2, 24 * U, '#ffd23f'); txt(String(sim.score[1]), x + w - 4 * U - cw * 0.86, y + h / 2, 24 * U, '#ffd23f');
+    // chân dung nhân vật ở hai đầu bảng điểm
+    [[store.opt.me, x + 6 * U], [store.opt.cpu, x + w - 6 * U - (h - 12 * U)]].forEach(function (f) {
+      var im = FACES[f[0]], s = h - 12 * U; if (im && im.complete && im.naturalWidth) ctx.drawImage(im, f[1], y + 6 * U, s, s);
+    });
+    txt(charName(0), x + 4 * U + cw * 0.5, y + h / 2, 12.5 * U, '#fff'); txt(charName(1), x + w - 4 * U - cw * 0.5, y + h / 2, 12.5 * U, '#fff');
+    txt(String(sim.score[0]), x + 4 * U + cw * 0.88, y + h / 2, 24 * U, '#ffd23f'); txt(String(sim.score[1]), x + w - 4 * U - cw * 0.88, y + h / 2, 24 * U, '#ffd23f');
     txt(sim.bestOf > 1 ? 'VÁN ' + (sim.gameNo + 1) : 'TỚI 11', x + w / 2, y + h * 0.33, 10.5 * U, 'rgba(255,255,255,0.75)', 'center', 700);
     txt(sim.bestOf > 1 ? sim.games[0] + ' - ' + sim.games[1] : 'cách 2', x + w / 2, y + h * 0.68, 12 * U, '#fff', 'center', 700);
     // chấm vàng: ai đang giao
@@ -314,8 +319,7 @@
   function charCard(C, i, sel, who) {
     var hex = function (n) { return '#' + ('000000' + n.toString(16)).slice(-6); };
     return '<button class="char' + (sel ? ' on' : '') + '" data-' + who + '="' + i + '" aria-pressed="' + sel + '">' +
-      '<span class="face" style="--skin:' + hex(C.skin) + ';--shirt:' + hex(C.shirt) + ';--hair:' + hex(C.cap || C.hair) + '">' +
-      '<i class="hair"></i>' + (C.glasses ? '<i class="gl"></i>' : '') + (C.beard ? '<i class="beard" style="--beard:' + hex(C.hair) + '"></i>' : '') + '<i class="eyes"></i></span>' +
+      '<span class="face" style="--shirt:' + hex(C.shirt) + '"><img src="img/char-' + i + '.webp" alt="" width="64" height="64"></span>' +
       '<span class="cn">' + C.name + '</span><span class="cs">' + C.sub + '</span></button>';
   }
   function seg(key, opts) {
@@ -328,7 +332,7 @@
     ui.className = 'menu';
     ui.innerHTML =
       '<div class="card">' +
-      '<div class="head"><h2>PICKLEBALL <span>3D</span></h2><p class="sub">Kèo đấu 1-1 với máy ngay trên trình duyệt. Giao bóng chéo sân, chờ bóng nảy, bỏ nhỏ vào bếp và đập khi bóng bổng.</p></div>' +
+      '<div class="head"><h2><img src="img/emblem.webp" alt="" width="58" height="58">PICKLEBALL <span>3D</span></h2><p class="sub">Kèo đấu 1-1 với máy ngay trên trình duyệt. Giao bóng chéo sân, chờ bóng nảy, bỏ nhỏ vào bếp và đập khi bóng bổng.</p></div>' +
       '<div class="block"><div class="lbl">Bạn chơi nhân vật</div><div class="chars">' + G3.CHARS.map(function (C, i) { return charCard(C, i, i === o.me, 'me'); }).join('') + '</div></div>' +
       '<div class="block"><div class="lbl">Đối thủ (máy)</div><div class="chars small">' + G3.CHARS.map(function (C, i) { return charCard(C, i, i === o.cpu, 'cpu'); }).join('') + '</div></div>' +
       '<div class="opts">' +
@@ -380,6 +384,16 @@
   game.store = store;
 
   toMenu();
+  // màn chờ: tắt khi nhân vật 3D đã tải (tối đa 6 giây, lỗi tải vẫn chơi bằng người dựng khối)
+  (function () {
+    var el = document.getElementById('load'), t0 = Date.now();
+    if (!el) return;
+    if (MANUAL) { el.remove(); return; }
+    (function chk() {
+      if (G3.ready() || Date.now() - t0 > 6000) { el.classList.add('gone'); setTimeout(function () { el.remove(); }, 600); }
+      else setTimeout(chk, 120);
+    })();
+  })();
   if (Q.get('scene') === 'play') startMatch();
   if (!MANUAL) requestAnimationFrame(frame); else render(DT);
 })();
